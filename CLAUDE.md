@@ -1,17 +1,36 @@
-# Excel AI Engineering Environment — Agent Rules
+# Excel VBA AI Agent — Agent Rules
 
-A local AI engineering environment for Excel documents: inspect, build, edit,
-debug and test both **VBA** and the **workbook frontend** under Git, with a
-propose → approve → apply → verify workflow, automatic backups, and macro
-testing on scratch copies.
+**If you are an agent reading this in a fresh clone, start here.**
 
-The workbook is treated as an application, not a document. Its VBA is source
-code; its sheets, formulas, names, tables, shapes, pivots, slicers and charts
-are equally part of the program. Both halves are read, diffed and changed under
-the same ceremony.
+**What this project is.** A local AI engineering environment for Excel
+documents: inspect, build, edit, debug and test both **VBA** and the **workbook
+frontend** under Git, with a propose → approve → apply → verify ceremony,
+automatic backups, and macro testing on scratch copies. The workbook is treated
+as an application, not a document: its VBA is source code, and its sheets,
+formulas, names, tables, shapes, pivots, slicers and charts are equally part of
+the program. Both halves are read, diffed and changed under the same ceremony.
 
-This file is the operating contract. It is self-contained: every rule and every
-hard-won constraint is here.
+**Where the rules live.** This file, and it is self-contained — every rule and
+every hard-won constraint is here. `README.md` is for the human; this is the
+operating contract for you. Read it before touching anything.
+
+**A fresh clone is not a working environment.** It ships with no virtualenv, no
+dependencies, and an empty `workbooks/`. If `.venv/` is missing, or
+`tools/check_environment.py` has not passed, **environment setup comes first**
+and nothing else works:
+
+```
+py -3.10 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python tools\check_environment.py
+```
+
+That last command reports what is missing, including the one setting no tool may
+change for the user: Trust Center → **Trust access to the VBA project object
+model** (hard rule 6 — detect and instruct, never write that registry key).
+
+**Then, before any workbook work**, read Rule #1 under Workflow rules. It is the
+one that protects the user's data rather than the tool's correctness.
 
 ---
 
@@ -343,6 +362,34 @@ verification has to match (write-safety rule 5).
 
 ## Workflow rules
 
+### Rule #1: never work on the user's original file
+
+**The workbook in `workbooks/` must be a COPY. The user's master stays outside
+this project entirely.**
+
+This outranks everything else here, because every other rule protects the
+*correctness* of a change and this one protects the user's data if all of them
+fail at once. Backups, verification and approval gates are real, but backups
+live inside the project folder — a deleted folder, a bad restore, or a mistake
+made outside the tools takes them with it. Only a master copy somewhere else is
+a master copy.
+
+**Enforced in tooling, not just written down.** A workbook with no
+`vba/<name>/` export tree is one this project has never seen, so `export.py`
+refuses its **first** export unless `--is-copy` is passed:
+
+```
+.venv\Scripts\python tools\export.py "workbooks\TheirCopy.xlsm" --is-copy
+```
+
+Never pass that flag on the user's behalf as a matter of course. It is their
+confirmation, not a formality to clear — ask, get an answer, then pass it. If
+they say the file in `workbooks/` *is* their only original, stop and have them
+copy it out first. Once the export tree exists the flag is not needed again.
+
+The same confirmation is part of rule 3 below: a new workbook prompts two
+questions, not one — is it a copy, and is it maintained or one-off.
+
 ### 0. Session start: check for unreconciled mismatches
 
 **Before any other work, every session**, list `changes/pending/` and read the
@@ -408,14 +455,18 @@ why.
 ### 3. Ask on new workbooks
 
 When a workbook appears in `workbooks/` with no `vba/<name>/` subtree yet, **ask
-before the first export** which it is:
+before the first export** — two questions, and the first one is Rule #1:
 
-- **maintained** — full Git tracking of its exported source
-- **one-off / scratch** — export locally, do not commit its `vba/` subtree; add
-  `vba/<name>/` to `.gitignore` for the session
+1. **Is this a COPY?** Confirm the user's master lives outside this project.
+   Their answer is what `--is-copy` represents; do not pass it for them. If it
+   is their only original, stop and have them copy it out first.
+2. **Maintained or one-off?**
+   - **maintained** — full Git tracking of its exported source
+   - **one-off / scratch** — export locally, do not commit its `vba/` subtree;
+     add `vba/<name>/` to `.gitignore` for the session
 
-Never assume, and never infer it from the filename. Record the answer under
-"Tracked workbooks" so a later session does not re-ask.
+Never assume either answer, and never infer them from the filename. Record the
+answers under "Tracked workbooks" so a later session does not re-ask.
 
 ### Tracked workbooks
 

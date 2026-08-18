@@ -64,6 +64,13 @@ def main(argv: list[str] | None = None) -> int:
         help="skip the backup step (only for repeat runs in one session)",
     )
     parser.add_argument(
+        "--is-copy",
+        action="store_true",
+        help="required on a workbook's FIRST export. Confirms Rule #1: the file "
+        "in workbooks/ is a COPY and your master lives outside this project. "
+        "Not needed again once the workbook has an export tree.",
+    )
+    parser.add_argument(
         "--full-export",
         action="store_true",
         help="re-export every component, even ones whose exported file already "
@@ -90,6 +97,30 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 72)
     print(f"EXPORT: {source.name}")
     print("=" * 72)
+
+    # ---- 0. Rule #1: never work on someone's only original ------------------
+    # A workbook with no export tree is one this project has never seen. That
+    # is the moment to confirm it is a copy -- afterwards is too late, and a
+    # backup inside the project folder is not a substitute for the user's own
+    # master kept elsewhere.
+    if not export_root_for(source).is_dir() and not args.is_copy:
+        message = [
+            "",
+            f"STOP: {source.name} has no export tree, so this is its first export.",
+            "",
+            "  Rule #1: NEVER work on your original file. The workbook in",
+            "  workbooks/ must be a COPY, with your master kept outside this",
+            "  project entirely.",
+            "",
+            "  This tool backs up before every write, but those backups live",
+            "  inside the project folder -- they are not your master copy.",
+            "",
+            "  If it is a copy, confirm Rule #1 and re-run with --is-copy:",
+            f'    tools/export.py "{args.workbook}" --is-copy',
+            "",
+        ]
+        print("\n".join(message), file=sys.stderr)
+        return 2
 
     # ---- 1. backup, always first -------------------------------------------
     _rule(f"1. BACKUP - {source.name}")

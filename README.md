@@ -1,143 +1,125 @@
-# Excel AI Engineering Environment
+# Excel VBA AI Agent
 
-A local AI engineering environment for Excel documents: **inspect, build, edit,
-debug and test both VBA and the workbook frontend under Git**, with a
-propose → approve → apply → verify workflow, automatic backups, and macro
-testing on scratch copies.
+A local AI engineering environment for Excel documents. Inspect, build,
+edit, debug, and test both the VBA layer and the workbook frontend (cells,
+formulas, tables, named ranges, shapes, pivots, charts) — under Git version
+control, with a propose → approve → apply → verify ceremony, automatic
+backups, and macro testing on scratch copies.
 
-It treats a workbook as an application rather than a document. The VBA is source
-code; the sheets, formulas, names, tables, shapes, pivots, slicers and charts are
-equally part of the program. Both halves are read, diffed and changed under the
-same ceremony, so a change to a macro and a change to the formula it reads travel
-together and are verified together.
+Built to be driven by [Claude Code](https://claude.com/claude-code) in VS
+Code: the agent reads this repo's rules (CLAUDE.md) and operates the tools
+on your behalf. Every change to a workbook is proposed as a diff, applied
+only after your explicit approval, and verified byte-for-byte afterwards.
 
-Everything runs locally against your own Excel via COM. Nothing is uploaded.
+## ⚠️ Safety — Rule #1
 
----
+**NEVER work on your original file. Always place a COPY of your workbook in
+`workbooks/` — your master stays outside this project, untouched.**
 
-## What it does
-
-**Inspect.** Enumerate worksheets, used ranges, named ranges and tables; read
-cells with their formulas, `.Formula2`, number formats and spill state; walk
-every shape — including the ones nested inside groups that `Worksheet.Shapes`
-never shows you — with the macro each button is wired to; capture pivot recipes,
-slicer-to-pivot graphs, and chart series bindings.
-
-**Export.** Write the whole VBA project out as text under `vba/<WorkbookName>/`
-so it diffs in Git, and the workbook's structure as redacted JSON under
-`metadata/`. Re-exports skip components whose code has not changed.
-
-**Edit.** Change VBA and the frontend through change-sets: a reviewable JSON
-file carrying the edits and the diff they are predicted to produce. Nothing is
-written until you approve, and after the write the produced diff must equal the
-approved one exactly or the whole change stops.
-
-**Build.** Create a workbook from nothing, add modules, write formulas, add
-buttons wired to macros — through the same ceremony.
-
-**Test.** Run named, individually approved macros against a scratch copy in a
-temp directory, with a before/after snapshot of what changed. Never against the
-file in `workbooks/`.
-
----
-
-## Safety model
-
-The rules exist because each of them was learned from something that went wrong.
-They are stated in full in [CLAUDE.md](CLAUDE.md); the shape of them:
-
-- **Read by default.** Writable opens are explicit, backed up first, and scoped.
-- **No silent writes.** Every modification goes through propose → approve →
-  apply, and approval of one change is never approval of the next.
-- **Verification is the point.** The diff a write produces is compared against
-  the diff that was approved. A mismatch is a stop-everything event: report, do
-  not retry, do not fix forward. The pre-write backup is the way back.
-- **Macros stay dead** unless six separate conditions all hold — named
-  procedures, approved this session, code read and exported first, on a scratch
-  copy, nothing network-touching, and every run reported.
-- **Never commit cell values.** Tracked metadata is redacted on every path.
-- **No orphaned processes.** Every Excel the tools start is quit, released, and
-  its PID verified gone.
-
----
+The tool takes automatic timestamped backups before every operation, but
+backups live inside the project folder and are not a substitute for your own
+master copy kept elsewhere. Every write requires your explicit approval.
+No warranty — see LICENSE.
 
 ## Requirements
 
-- Windows with Microsoft Excel installed (this drives Excel through COM)
-- Python **3.10+**
-- `pywin32` (see `requirements.txt`)
-- Trust Center → **Trust access to the VBA project object model** enabled.
-  This is a manual setting; the tools detect it and tell you, but will never
-  change it for you.
+- **Windows** (10 or 11). Not macOS, not Linux — no workaround exists.
+- **Desktop Microsoft Excel** installed (tested with Microsoft 365).
+  Excel Online does not work.
+- **Python 3.10+**
+- **Git**
+- One manual, one-time Excel setting: File → Options → Trust Center →
+  Trust Center Settings → Macro Settings → check **"Trust access to the
+  VBA project object model"**. The environment check will tell you if
+  this is needed.
 
-## Setup
+## Quick start
+
+**Fastest path (with Claude Code):** open an empty folder in VS Code,
+start Claude Code, and say:
+
+> Clone https://github.com/TheSardOz/Excel-VBA-AI-Agent.git into this
+> folder, read its CLAUDE.md and README, and set up my environment.
+
+The agent will create the venv, install dependencies, run the environment
+checks, and guide you through the one manual Trust Center step.
+
+**Manual path:**
 
 ```
+git clone https://github.com/TheSardOz/Excel-VBA-AI-Agent.git
+cd Excel-VBA-AI-Agent
 py -3.10 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe tools\check_environment.py
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python tools\check_environment.py
 ```
 
-`check_environment.py` verifies the Python version, the COM bridge, that Excel
-starts and quits cleanly, and whether the VBA object model is reachable.
-
-## Getting started
-
-Drop a workbook (`.xlsm`, `.xlsb` or `.xls`) into `workbooks/`, then:
+All checks green → drop a **COPY** of a workbook into `workbooks/` and ask
+the agent to export it, or run the tools directly:
 
 ```
-.venv\Scripts\python.exe tools\inspect.py "workbooks\YourFile.xlsm"
-.venv\Scripts\python.exe tools\export.py "workbooks\YourFile.xlsm"
+.venv\Scripts\python tools\inspect.py "workbooks\YourCopy.xlsm"
+.venv\Scripts\python tools\export.py "workbooks\YourCopy.xlsm" --is-copy
 ```
 
-`inspect.py` prints the structure and writes redacted JSON to `metadata/`.
-`export.py` backs the workbook up, inspects it, and exports its VBA to
-`vba/<WorkbookName>/`. Both are read-only with respect to the workbook.
+`--is-copy` is required on a workbook's first export: it is you confirming
+Rule #1, that the file in `workbooks/` is a copy and not your only original.
 
-To change something, build a change-set, then:
+## What it can do
 
-```
-.venv\Scripts\python.exe tools\propose.py "workbooks\YourFile.xlsm" changes\pending\my-change.json
-.venv\Scripts\python.exe tools\apply.py changes\pending\my-change.json --approved
-```
+- **Export** a workbook's entire VBA project to Git-diffable text
+  (modules, classes, forms, worksheet/workbook code) with byte-verified
+  round trips
+- **Inspect the frontend**: sheets, cells, formulas, named ranges, tables,
+  shapes with their button→macro wiring, pivot table recipes (source,
+  fields, aggregations), slicers, chart series
+- **Edit both layers through one ceremony**: changes are packaged as
+  change-sets, proposed as diffs, applied only after approval, and
+  verified against the approved diff — VBA and frontend edits can travel
+  in one atomic change-set
+- **Test**: run approved macros on scratch copies under a strict policy
+  (named procedures only, never the original, every run logged) and
+  compare outputs cell-for-cell
+- **Build documents from scratch**: create workbooks, write formulas,
+  add VBA, wire buttons — `tests/test_builder.py` is the end-to-end demo,
+  creating a workbook from nothing, adding a module and a wired button,
+  and reading it all back through the inspector
+- **Recover**: automatic backups before every write; Git history of all
+  exported source; any applied change-set records its backup path
 
-`propose.py` writes nothing and shows both diffs. `apply.py` refuses without
-`--approved`, and on success moves the change-set to `changes/applied/` with a
-result stamp. It never commits — it prints the commit command so you see the
-verification result first.
+## Honest limitations
 
-## Layout
+- The agent reads code precisely but does **not** deeply model runtime
+  logic. You review every proposal as the senior developer — that is the
+  designed division of labor, not a temporary gap.
+- UserForm design editing (layout, controls) is not supported. Reading
+  form code is; the .frx binary layer is opaque by nature.
+- No unattended operation. Every write requires explicit approval, by
+  design, permanently.
+- COM automation is inherently slow — every operation drives a real Excel
+  instance. Warm-session reuse mitigates this (measured ~17% faster on a
+  full propose-and-apply cycle than booting Excel per step), but this will
+  never feel like editing text files.
+- Known Excel/VBE quirks (project-wide identifier casing, formula
+  evaluation under manual calculation, module export artifacts) are
+  documented as constraints in CLAUDE.md and defended against — not
+  "fixed", because they are Excel's behavior, not this tool's.
+- Tested so far: Windows 10, Microsoft 365 Excel, Python 3.10.
 
-```
-workbooks/      your workbooks                        (gitignored)
-vba/            exported VBA source, per workbook     (tracked)
-metadata/       workbook structure as JSON, redacted  (tracked)
-changes/        change-sets: pending and applied      (tracked)
-backups/        timestamped copies                    (gitignored)
-captures/       range captures, hold real values      (gitignored)
-logs/           macro run logs                        (gitignored)
-tools/          the tool library
-tests/          the test suite
-docs/guides/    usage guide
-```
+## How it works
 
-## Tests
+- `CLAUDE.md` — the agent's rulebook: workflow rules, write-safety rules,
+  macro policy, style rules, and the accumulated catalogue of discovered
+  Excel/COM constraints. This file is the project's institutional memory.
+- `tools/` — the Python toolset (COM session layer, exporters, inspectors,
+  writers, change-set ceremony, macro runner, builder primitives)
+- `changes/` — change-sets: pending proposals and the applied record with
+  verification stamps and backup paths
+- `vba/`, `metadata/` — per-workbook exported source and structure
+  snapshots (Git-tracked, values redacted by default)
+- `workbooks/`, `backups/` — your working copies and automatic backups
+  (both gitignored)
 
-```
-.venv\Scripts\python.exe tests\test_entrypoints.py
-.venv\Scripts\python.exe tests\test_session.py
-.venv\Scripts\python.exe tests\test_builder.py
-.venv\Scripts\python.exe tests\test_warm_session.py
-```
+## License
 
-Suites that need a workbook build their own scratch copy or skip cleanly, so a
-fresh clone with an empty `workbooks/` still runs green. `test_builder.py` is
-the end-to-end smoke test: it creates a workbook from nothing, adds a wired
-button, and reads it back through the inspector.
-
-## Working with an AI agent
-
-[CLAUDE.md](CLAUDE.md) is the operating contract — the hard rules, the
-write-safety and frontend-safety rules, the macro policy, the VBA style rules,
-and the full list of discovered COM constraints. If you point an agent at this
-repository, that file is what it should read first.
+MIT — see LICENSE.
