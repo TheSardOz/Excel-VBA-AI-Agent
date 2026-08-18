@@ -1,0 +1,21 @@
+# Line endings and binary handling for Excel/VBA artefacts.
+#
+# The VBE writes and expects CRLF. Exported VBA must round-trip byte-perfect,
+# so these files are checked out AND committed with CRLF -- never normalised.
+
+* text=auto
+
+# --- Exported VBA source: text, always CRLF ---------------------------------
+vba/**/*.bas    text eol=crlf
+vba/**/*.cls    text eol=crlf
+vba/**/*.frm    text eol=crlf
+
+# --- UserForm layout sidecars: binary, not diffable -------------------------
+*.frx           binary
+
+# --- Workbooks: binary (also gitignored, belt and braces) -------------------
+workbooks/*.xls*    binary
+*.xlsm          binary
+*.xlsb          binary
+*.xls           binary
+*.xlsx          binary

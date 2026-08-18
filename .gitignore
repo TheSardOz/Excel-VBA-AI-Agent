@@ -1,0 +1,41 @@
+# Workbooks are user data -- never committed. Everything in workbooks/ is
+# ignored, not just .xls*: data exports land here as .csv and carry the same
+# business data the workbooks do (hard rule 10).
+workbooks/*
+!workbooks/.gitkeep
+
+# Timestamped workbook backups -- contents ignored, folder kept.
+backups/*
+!backups/.gitkeep
+
+# Excel lock / owner files.
+~$*
+*.tmp
+
+# Full-value structure reports -- business data, never committed.
+metadata/local/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Macro-enabled session run logs and their pre-run workbook snapshots.
+# The folder itself is kept so a fresh clone has the skeleton.
+logs/*
+!logs/.gitkeep
+
+# Range captures -- real cell values, never committed (hard rule 10).
+captures/*
+!captures/.gitkeep
+
+# The demo workbook is a one-off/scratch target, rebuilt by the smoke test
+# rather than tracked (workflow rule 3).
+vba/HelloBuilder/
+metadata/HelloBuilder-structure.json
