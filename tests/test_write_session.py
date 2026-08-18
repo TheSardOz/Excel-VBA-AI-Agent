@@ -44,6 +44,10 @@ from tools.excel_session import (  # noqa: E402
     is_supported_workbook,
 )
 
+# The built-from-nothing demo workbook. Suites that need a richer fixture
+# skip it rather than assert against a workbook that lacks their objects.
+DEMO_WORKBOOK = "HelloBuilder.xlsm"
+
 _failures: list[str] = []
 
 
@@ -61,6 +65,8 @@ def sha256(path: Path) -> str:
 def _find_workbook() -> Path | None:
     folder = Path(__file__).resolve().parents[1] / "workbooks"
     for p in sorted(folder.glob("*")):
+        if p.name == DEMO_WORKBOOK:
+            continue  # minimal by design; these suites need a richer fixture
         if p.is_file() and is_supported_workbook(p) and not p.name.startswith("~$"):
             return p
     return None

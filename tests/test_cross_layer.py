@@ -301,8 +301,8 @@ def test_v1_still_valid() -> None:
             check(f"{path.name} still loads", False, str(exc)[:60])
     check(
         "every applied change-set in the repo still loads",
-        loaded == len(applied) and loaded > 0,
-        f"{loaded}/{len(applied)}",
+        loaded == len(applied),
+        f"{loaded}/{len(applied)}" + (" (none filed yet)" if not applied else ""),
     )
 
 

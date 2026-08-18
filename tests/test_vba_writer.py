@@ -60,6 +60,10 @@ from tools.vba_writer import (  # noqa: E402
 # by every write primitive and this checks that refusal.
 USERFORM_NAME = "UserForm1"
 
+# The built-from-nothing demo workbook. Suites that need a richer fixture
+# skip it rather than assert against a workbook that lacks their objects.
+DEMO_WORKBOOK = "HelloBuilder.xlsm"
+
 _failures: list[str] = []
 
 
@@ -81,6 +85,8 @@ def sha256_file(path: Path) -> str:
 def _find_workbook() -> Path | None:
     folder = Path(__file__).resolve().parents[1] / "workbooks"
     for p in sorted(folder.glob("*")):
+        if p.name == DEMO_WORKBOOK:
+            continue  # minimal by design; these suites need a richer fixture
         if p.is_file() and is_supported_workbook(p) and not p.name.startswith("~$"):
             return p
     return None
@@ -347,6 +353,16 @@ def test_refusals(harness: Harness) -> None:
 
     check("no writes happened during refusals", harness.diff() == {}, str(harness.diff()))
 
+
+
+# These live tests need a workbook containing specific VBA components (several
+# attribute-free procedures, a UserForm, a worksheet module). The demo workbook
+# is deliberately minimal, so rather than assert against whatever happens to be
+# in workbooks/ -- which is how a suite silently changes subject -- they skip.
+FIXTURE_NOTE = (
+    "needs a fixture workbook with several VBA components; the demo workbook "
+    "is minimal by design"
+)
 
 def main() -> int:
     print("VBA writer round-trip tests")
